@@ -11,8 +11,9 @@ void setup()
     Wire.setPins(sda, scl);
     Wire.begin();
 
-    Serial.begin(9600);
-    Serial.println("Sketch begins.");
+    // for debug
+    // Serial.begin(9600);
+    // Serial.println("Sketch begins.");
 }
 
 void loop()
@@ -31,30 +32,30 @@ void loop()
      * N = 4 x (fRF + fIF) / fREF
      *
      * where
-     * N = the number to be stored in the bits here
-     * fRF = the required frequency in Hz
+     * N = the number to be stored in the bits 
+     * fRF = the required frequency (Hz)
      * fIF = the intermediate frequency in kHz (225 kHz)
-     * fREF = the reference frequency in Hz. 32.768KHz for watch crystal as used here
+     * fREF = the reference frequency in Hz (32.768KHz) 
      *
      * Example for 100MHz required radio frequency:
      *
      * 4 x(100 x 10^6 + 225 x 10^3) / 32768 = 12234 (in decimal)
      *
-     * In hexadecimal, the value we store is 12234 -> 2FCA in 14 bits
+     * In hexadecimal 12234 -> 2FCA in 14 bits (split this to 6 + 8 bits later)
      */
     unsigned int internalFrequency = 4 * (freq * 1000000 - (225 * 1000)) / 32768;
 
     // Byte 1:
-    // bit 7 is MUTE, bit 6 is SEARCH, rest is the first half of the internal frequency
-    // Don't need mute/search so set those to 0 by anding 00111111 (0x3f)
+    // bit 7 is MUTE, bit 6 is SEARCH, rest is the first half of the internal frequency (first 6 bits of the 14 bit internal frequency)
+    // Don't need mute/search so set those to 0 by ANDing 00111111 (0x3f)
     buffer[0] = (internalFrequency >> 8) & 0x3f;
 
-    // Byte 2 is the second half of the internal frequency
+    // Byte 2 is the second half of the internal frequency (the lower 8 bits of the 14 bit internal frequency)
     buffer[1] = lowByte(internalFrequency);
 
     // Byte 3
     // 7 - SUD - Search up or down. 1 = up (towards 108MHz) 0 = down (towards 88MHz)
-    // 6 - SSL - Search stop level. How "good" does the signal need to be
+    // 6 - SSL - Search stop level (how "good" does the signal needs to be)
     // 5 - SSL - 01 = low level signal, 10 mid level signal, 11 high level signal, 00 not allowed
     // 4 - HLSI - Hi/Lo Signal Injection.  1= high side, 0 = low side
     // 3 - MS - Mono to stereo. 1 = mono, 0 = Stereo if available
@@ -77,27 +78,32 @@ void loop()
     // 5th byte doesn't matter
     buffer[4] = 0b00000000;
 
-    // Let's send the 5-byte buffer to the TEA5767 module now
-    Wire.beginTransmission(addr); // address for i2c of tea5767
+    // Send the 5-byte buffer to the TEA5767 module now
+    Wire.beginTransmission(addr); // address for i2c of tea5767 (defined earlier)
 
-    Serial.print("Frequency: ");
-    Serial.println(freq);
-    for (int i = 0; i < 5; i++)
-    {
+    // for debug
+    // Serial.print("Frequency: ");
+    // Serial.println(freq);
+    // for (int i = 0; i < 5; i++)
+    // {
+    //     Wire.write(buffer[i]);
+
+    //     // Print out the contents of the bytes as fix length binary values
+    //     Serial.print("Byte ");
+    //     Serial.print(i + 1);
+    //     Serial.print(": ");
+    //     Serial.println(buffer[i]);
+    // }
+    // Serial.println("Tuning completed.");
+
+    // Send buffer bytes one by one
+    for (int i = 0; i < 5; i++){
         Wire.write(buffer[i]);
-
-        // Print out the contents of the bytes as fix length binary values
-        Serial.print("Byte ");
-        Serial.print(i + 1);
-        Serial.print(": ");
-        Serial.println(buffer[i]);
     }
-    Serial.println("Tuning completed.");
 
-    // End of I2C transmission. If you end the transmission before sending all 5 bytes
-    // the old values in the non-sent bytes will persist.
+    // End I2C transmission
     Wire.endTransmission();
 
-    // Delay before changing frequency for this demo. You could end the sketch here if you have tuned to a station.
+    // Delay before changing frequency (or not)
     delay(2000);
 }
