@@ -1,0 +1,103 @@
+#include <Arduino.h>
+#include <Wire.h>
+
+// pins for I2C communication
+#define scl 22
+#define sda 21
+#define addr 0x60
+
+void setup()
+{
+    Wire.setPins(sda, scl);
+    Wire.begin();
+
+    Serial.begin(9600);
+    Serial.println("Sketch begins.");
+}
+
+void loop()
+{
+    // Need a 5-byte array to communicate with the TEA5767
+    unsigned char buffer[5];
+
+    // Initialise all the bytes to zero
+    memset(buffer, 0, 5);
+
+    // hardcoded for now
+    double freq = 91.5;
+
+    // internal frequency formula
+    /*
+     * N = 4 x (fRF + fIF) / fREF
+     *
+     * where
+     * N = the number to be stored in the bits here
+     * fRF = the required frequency in Hz
+     * fIF = the intermediate frequency in kHz (225 kHz)
+     * fREF = the reference frequency in Hz. 32.768KHz for watch crystal as used here
+     *
+     * Example for 100MHz required radio frequency:
+     *
+     * 4 x(100 x 10^6 + 225 x 10^3) / 32768 = 12234 (in decimal)
+     *
+     * In hexadecimal, the value we store is 12234 -> 2FCA in 14 bits
+     */
+    unsigned int internalFrequency = 4 * (freq * 1000000 - (225 * 1000)) / 32768;
+
+    // Byte 1:
+    // bit 7 is MUTE, bit 6 is SEARCH, rest is the first half of the internal frequency
+    // Don't need mute/search so set those to 0 by anding 00111111 (0x3f)
+    buffer[0] = (internalFrequency >> 8) & 0x3f;
+
+    // Byte 2 is the second half of the internal frequency
+    buffer[1] = lowByte(internalFrequency);
+
+    // Byte 3
+    // 7 - SUD - Search up or down. 1 = up (towards 108MHz) 0 = down (towards 88MHz)
+    // 6 - SSL - Search stop level. How "good" does the signal need to be
+    // 5 - SSL - 01 = low level signal, 10 mid level signal, 11 high level signal, 00 not allowed
+    // 4 - HLSI - Hi/Lo Signal Injection.  1= high side, 0 = low side
+    // 3 - MS - Mono to stereo. 1 = mono, 0 = Stereo if available
+    // 2 - MR - Mute right channel. 1 = mute right channel and force to mono
+    // 1 - ML - Mute left channel. 1 = mute left channel and force to mono
+    // 0 - SWP1 - Software programmable port 1
+    buffer[2] = 0b01101000;
+
+    // Byte 4
+    // 7 - SWP2 - Software programmable port 2
+    // 6 - STBY - 1 = standby
+    // 5 - BL - Band Limit - 0 for australia
+    // 4 - XTAL - Clock frequency 32.768 khz
+    // 3 - SMUTE - Soft Mute - 1 = on
+    // 2 - HCC - High Cut Control - 1 = on
+    // 1 - SNC - Stereo Noise Cancelling - 1 = on
+    // 0 - SI - Search Indicator
+    buffer[3] = 0b00011100;
+
+    // 5th byte doesn't matter
+    buffer[4] = 0b00000000;
+
+    // Let's send the 5-byte buffer to the TEA5767 module now
+    Wire.beginTransmission(addr); // address for i2c of tea5767
+
+    Serial.print("Frequency: ");
+    Serial.println(freq);
+    for (int i = 0; i < 5; i++)
+    {
+        Wire.write(buffer[i]);
+
+        // Print out the contents of the bytes as fix length binary values
+        Serial.print("Byte ");
+        Serial.print(i + 1);
+        Serial.print(": ");
+        Serial.println(buffer[i]);
+    }
+    Serial.println("Tuning completed.");
+
+    // End of I2C transmission. If you end the transmission before sending all 5 bytes
+    // the old values in the non-sent bytes will persist.
+    Wire.endTransmission();
+
+    // Delay before changing frequency for this demo. You could end the sketch here if you have tuned to a station.
+    delay(2000);
+}
