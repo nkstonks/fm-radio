@@ -1,41 +1,66 @@
 #include <Arduino.h>
 #include <Wire.h>
+#include <TFT_eSPI.h>
+#include <string>
+using namespace std;
+
+// function declarations
+void set_station(double freq);
 
 // pins for I2C communication
 #define scl 22
 #define sda 21
 #define addr 0x60
 
+// pin for adc
+#define adc 33
+int reading;
+string reading_str;
+string message;
+
+// set up tft spi
+TFT_eSPI tft = TFT_eSPI();
+
 void setup()
 {
     Wire.setPins(sda, scl);
     Wire.begin();
+    tft.begin();
 
     // for debug
-    // Serial.begin(9600);
-    // Serial.println("Sketch begins.");
+    Serial.begin(9600);
 }
 
 void loop()
 {
+    tft.fillScreen(TFT_DARKGREEN);
+    set_station(91.5);
+    tft.drawString("Now playing 91.5", 0, 0, 2);
+
+    // take adc reading
+    reading = analogRead(adc);
+    reading_str = to_string(reading);
+    Serial.print(reading);
+    message = "ADC reading: " + reading_str;
+    tft.drawString(message.c_str(), 0, 20, 2);
+}
+
+void set_station(double freq){
     // Need a 5-byte array to communicate with the TEA5767
     unsigned char buffer[5];
 
     // Initialise all the bytes to zero
     memset(buffer, 0, 5);
 
-    // hardcoded for now
-    double freq = 91.5;
-
     // internal frequency formula
     /*
      * N = 4 x (fRF + fIF) / fREF
      *
      * where
-     * N = the number to be stored in the bits 
+     * N = the number to be stored in the bits
      * fRF = the required frequency (Hz)
      * fIF = the intermediate frequency in kHz (225 kHz)
-     * fREF = the reference frequency in Hz (32.768KHz) 
+     * fREF = the reference frequency in Hz (32.768KHz)
      *
      * Example for 100MHz required radio frequency:
      *
@@ -97,13 +122,11 @@ void loop()
     // Serial.println("Tuning completed.");
 
     // Send buffer bytes one by one
-    for (int i = 0; i < 5; i++){
+    for (int i = 0; i < 5; i++)
+    {
         Wire.write(buffer[i]);
     }
 
     // End I2C transmission
     Wire.endTransmission();
-
-    // Delay before changing frequency (or not)
-    delay(2000);
 }
