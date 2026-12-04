@@ -2,10 +2,13 @@
 #include <Wire.h>
 #include <TFT_eSPI.h>
 #include <string>
+#include <format>
+#include <vector>
 using namespace std;
 
 // function declarations
 void set_station(double freq);
+double running_avg(int value);
 
 // pins for I2C communication
 #define scl 22
@@ -15,34 +18,74 @@ void set_station(double freq);
 // pin for adc
 #define adc 33
 int reading;
-string reading_str;
+int counter;
+string print_str;
 string message;
 
 // set up tft spi
 TFT_eSPI tft = TFT_eSPI();
+
+vector<int>adcValues = {};
 
 void setup()
 {
     Wire.setPins(sda, scl);
     Wire.begin();
     tft.begin();
-
+    tft.fillScreen(TFT_DARKGREEN);
     // for debug
-    Serial.begin(9600);
+    // Serial.begin(9600);
 }
 
 void loop()
 {
-    tft.fillScreen(TFT_DARKGREEN);
+    // for now just hardcoded 
     set_station(91.5);
-    tft.drawString("Now playing 91.5", 0, 0, 2);
 
     // take adc reading
     reading = analogRead(adc);
-    reading_str = to_string(reading);
-    Serial.print(reading);
-    message = "ADC reading: " + reading_str;
-    tft.drawString(message.c_str(), 0, 20, 2);
+
+    double finalReading = running_avg(reading);
+
+    if (counter == 10){
+
+        // formula for converting adc reading to radio frequency (did this by manual calibration)
+        double freq = round(10*((finalReading / 4.46) * 0.1 + 87.5))/10;
+
+        print_str = format("{}", freq);
+
+        // for debug
+        // message = "ADC reading: " + finalReading;
+        // tft.drawString(message.c_str(), 0, 20, 2);
+
+        message = "Now playing " + print_str;
+        tft.drawString(message.c_str(), 0, 0, 2);
+        counter = 0;
+
+        // need to add logic to change stations here (once set at the same frequency for a sufficient period of time)
+    }
+
+    // update screen every 0.1s;
+    delay(10);
+    counter++;
+}
+
+double running_avg(int value){
+    // add current value to the front of adcValues vector
+    adcValues.insert(adcValues.begin(), value);
+    
+    if (adcValues.size() > 100){
+        // if the vector is larger than 100, it'll resize it back to 100 (last element gets dropped naturally)
+        adcValues.resize(100);
+    }
+
+    // find average and return
+    int sum = 0;
+    for (int i = 0; i < adcValues.size(); i++){
+        sum += adcValues[i];
+    }
+
+    return sum/adcValues.size();
 }
 
 void set_station(double freq){
