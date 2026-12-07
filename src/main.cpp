@@ -18,7 +18,11 @@ double running_avg(int value);
 // pin for adc
 #define adc 33
 int reading;
-int counter;
+int counter = 0;
+int counter_station = 0; 
+double prev_station = 0;
+double freq;
+double finalReading;
 string print_str;
 string message;
 
@@ -34,23 +38,22 @@ void setup()
     tft.begin();
     tft.fillScreen(TFT_DARKGREEN);
     // for debug
-    // Serial.begin(9600);
+    Serial.begin(9600);
 }
 
 void loop()
-{
-    // for now just hardcoded 
-    set_station(91.5);
-
+{ 
     // take adc reading
     reading = analogRead(adc);
 
-    double finalReading = running_avg(reading);
+    finalReading = running_avg(reading);
 
+    // update screen and frequency reading every 0.1s;
     if (counter == 10){
 
         // formula for converting adc reading to radio frequency (did this by manual calibration)
-        double freq = round(10*((finalReading / 4.46) * 0.1 + 87.5))/10;
+        freq = round(10*((finalReading / 4.46) * 0.1 + 87.5))/10;
+        Serial.print(freq);
 
         print_str = format("{}", freq);
 
@@ -61,13 +64,24 @@ void loop()
         message = "Now playing " + print_str;
         tft.drawString(message.c_str(), 0, 0, 2);
         counter = 0;
-
-        // need to add logic to change stations here (once set at the same frequency for a sufficient period of time)
     }
 
-    // update screen every 0.1s;
+    if (counter_station == 100){
+        // only set the station if a station is not set yet (initially), or if the reading from 1 second ago matches the current one
+        if (prev_station == 0 || prev_station == freq)
+        {
+            set_station(freq);
+        }
+
+        // update previous reading and reset counter
+        prev_station = freq;
+        Serial.println(prev_station);
+        counter_station = 0;
+    }
+
     delay(10);
     counter++;
+    counter_station++;
 }
 
 double running_avg(int value){
