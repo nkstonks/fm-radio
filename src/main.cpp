@@ -20,11 +20,12 @@ double running_avg(int value);
 int reading;
 int counter = 0;
 int counter_station = 0; 
-double prev_station = 0;
+double prev_reading = 0;
 double freq;
 double finalReading;
 string print_str;
 string message;
+double current_playing = 0;
 
 // set up tft spi
 TFT_eSPI tft = TFT_eSPI();
@@ -38,7 +39,7 @@ void setup()
     tft.begin();
     tft.fillScreen(TFT_DARKGREEN);
     // for debug
-    Serial.begin(9600);
+    // Serial.begin(9600);
 }
 
 void loop()
@@ -53,7 +54,6 @@ void loop()
 
         // formula for converting adc reading to radio frequency (did this by manual calibration)
         freq = round(10*((finalReading / 4.46) * 0.1 + 87.5))/10;
-        Serial.print(freq);
 
         print_str = format("{}", freq);
 
@@ -68,14 +68,17 @@ void loop()
 
     if (counter_station == 100){
         // only set the station if a station is not set yet (initially), or if the reading from 1 second ago matches the current one
-        if (prev_station == 0 || prev_station == freq)
+        if (prev_reading == 0 || prev_reading == freq)
         {
-            set_station(freq);
+            // only update if a new reading was seen beforehand
+            if (current_playing != freq){
+                set_station(freq);
+                current_playing = freq;
+            }
         }
 
         // update previous reading and reset counter
-        prev_station = freq;
-        Serial.println(prev_station);
+        prev_reading = freq;
         counter_station = 0;
     }
 
