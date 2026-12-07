@@ -1,9 +1,17 @@
 fm radio reciever module using an esp32 and a tea5767 module
 
+thanks to RalphBacon on the [guide](https://github.com/RalphBacon/TEA5767-FM-Radio-module) to using the tea5767 module
+
 - uses I2C for communication between esp32 and tea5767 module
-- in the future, implement channel tuning (currently hardcoded to 91.5 Mhz), and add speaker circuitry (instead of a direct earphone connection which also gives distorted audio)
+- displays which station is being played through ILI9225 display (SPI)
+- change channels using potentiometer
+- can listen via earphone jack output built into the tea5767 module
+- in the future, add speaker circuitry so the final audio can be more clear with filters etc
 
 Below are the updates that have been done for the module (moreso for my own recordkeeping):
+
+- Update 4 (7/12):
+  Barebones functionality is complete, software is complete as well. In the future, add speaker hardware.
 
 - Update 3 (4/12):
   ADC converts reading to a given radio station in the Australian FM band (station still hardcoded to 91.5)
