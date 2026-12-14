@@ -5,6 +5,9 @@ fm radio reciever module using an esp32 and a tea5767 module
 
 Below are the updates that have been done for the module (moreso for my own recordkeeping):
 
+- Update 4 (7/12)
+  Station gets updated as required now, demo is [here](https://youtube.com/shorts/_YZnLCtBfWw?feature=share)
+
 - Update 3 (4/12):
   ADC converts reading to a given radio station in the Australian FM band (station still hardcoded to 91.5)
   [video link](https://github.com/user-attachments/assets/f312e382-b6a1-412f-8c00-7a0202e6fb6d)
